@@ -1,0 +1,39 @@
+name: 신저가 갱신
+on:
+  schedule:
+    - cron: "37 21 * * *"   # 매일 06:37 (한국 시간)
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: singeoga
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: 실거래가 수집과 신저가 계산
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python3 collect.py
+      - name: 받은 거래 저장
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d raw ]; then git add raw; fi
+          git diff --cached --quiet && exit 0
+          git commit -qm "실거래가 갱신 $(TZ=Asia/Seoul date +%F)"
+          git pull -q --rebase && git push -q
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

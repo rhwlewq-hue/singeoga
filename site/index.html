@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>신저가 레이더</title>
+<meta name="claude:search" content="국토교통부 아파트 실거래가에서 직전 5년의 모든 거래보다 싸게 팔린 신저가 거래를 찾아 보여주는 페이지. 지역, 기간, 면적, 하락률로 거르고 단지를 누르면 5년 거래 그래프가 나온다. 파란 상단 띠와 월별 막대그래프, 거래 표로 이루어진 부동산 시세 조회 도구.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="국토교통부 실거래가에서 직전 5년의 모든 거래보다 싸게 팔린 아파트를 찾습니다.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f141b);--ink:light-dark(#121a26,#e9eef5);--sub:light-dark(#566273,#9fadbf);--line:light-dark(#d9dfe7,#2b3543);--blue:light-dark(#1450c8,#86b1ff);--tint:light-dark(#eef3fd,#182439);--dot:light-dark(#8b97a7,#718096);--band:#123f9e;--band2:#8fb3f5}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.w{max-width:1200px;margin:0 auto;padding-inline:20px}button,select,input{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+small,.s{color:var(--sub);font-size:14px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--band);color:#fff;padding:30px 0 26px}header .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px;align-items:end}
+h1{font-size:clamp(30px,4.6vw,46px);line-height:1.12;margin:0 0 10px;letter-spacing:-.03em;font-weight:800}header p{margin:0;color:#dbe6ff}
+.big{font-size:clamp(46px,7vw,76px);line-height:1;font-weight:800;letter-spacing:-.04em;margin:26px 0 4px}.big span{font-size:.4em;margin-left:4px}
+.bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;height:190px;align-items:end}.bars div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px;color:#dbe6ff}
+.bars div{white-space:nowrap;letter-spacing:-.03em}.bars i{display:block;background:var(--band2);border-radius:4px 4px 0 0;min-height:2px;margin:3px 0 5px}.bars .on i{background:#fff}.bars .on{color:#fff;font-weight:700}header small{color:#dbe6ff;display:block;margin-top:8px}
+.demo{background:#ffd84d;color:#1d1a08;font-weight:700;padding:10px 0}
+@media(max-width:760px){header .w{grid-template-columns:minmax(0,1fr);gap:22px}.big{margin-top:16px}.bars{height:130px;gap:4px}.bars div{font-size:12px}}
+</style>
+<div class="demo" id="demo" hidden><div class="w">미리보기입니다. 단지와 가격은 모두 가상입니다.</div></div>
+<header><div class="w"><div><h1>5년 신저가 아파트</h1><p>직전 5년의 모든 거래보다 싸게 팔린 거래를 국토교통부 실거래가에서 찾습니다.</p><div class="big" id="big">-</div><p id="bigsub">불러오는 중</p></div>
+<div><div class="bars" id="bars" role="img" aria-label="최근 12개월 계약월별 신저가 건수"></div><small>계약월별 신저가 건수. 최근 달은 아직 신고되지 않은 거래가 있어 적게 보입니다.</small></div></div></header>
+<style>
+.f{display:flex;flex-wrap:wrap;gap:10px;padding:20px 0 6px}.f label{display:grid;gap:3px;font-size:14px;color:var(--sub)}
+.f select,.f input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:16px;width:100%}
+.f .g{flex:1 1 130px}.f .q{flex:2 1 200px}.k{display:flex;flex-wrap:wrap;gap:2px 20px;padding-bottom:12px}.k label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}.k input{width:18px;height:18px;accent-color:var(--blue)}
+#csv{margin-left:auto;min-height:44px;border:1px solid var(--line);background:none;border-radius:8px;padding:0 16px;cursor:pointer}
+.note{padding:10px 14px;background:var(--tint);border-radius:8px;margin:0 0 14px;font-size:15px}
+</style>
+<main class="w"><div class="f">
+<label class="g">시도<select id="sido"></select></label><label class="g">시군구<select id="gu"></select></label>
+<label class="g">계약일<select id="mon"><option value="1">최근 1개월</option><option value="3" selected>최근 3개월</option><option value="6">최근 6개월</option><option value="12">최근 12개월</option></select></label>
+<label class="g">전용면적<select id="area"><option value="0-9999">전체</option><option value="0-60">60㎡ 미만</option><option value="60-85">60~85㎡</option><option value="85-9999">85㎡ 이상</option></select></label>
+<label class="g">하락률<select id="drop"><option value="0">전체</option><option value="3">직전 최저보다 3%↓</option><option value="5">직전 최저보다 5%↓</option><option value="10">직전 최저보다 10%↓</option></select></label>
+<label class="g">비교 근거<select id="base"><option value="1-0">제한 없음</option><option value="3-1" selected>3건, 1년 이상</option><option value="5-3">5건, 3년 이상</option><option value="10-4.5">10건, 4.5년 이상</option></select></label>
+<label class="g">정렬<select id="sort"><option value="d">최근 계약순</option><option value="drop">직전 최저 대비 하락순</option><option value="dropH">5년 최고 대비 하락순</option><option value="price">낮은 가격순</option></select></label>
+<label class="q">검색<input type="search" id="q" placeholder="단지나 동 이름"></label></div>
+<div class="k"><label><input type="checkbox" id="direct">직거래 포함</label><label><input type="checkbox" id="lowf">3층 이하 제외</label><label><input type="checkbox" id="every">같은 단지의 경신 이력 모두 보기</label><label><input type="checkbox" id="fresh">최근 7일 새로 발견</label><button id="csv">CSV 저장</button></div>
+<p class="note" id="note" hidden></p>
+<style>
+table{border-collapse:collapse;width:100%}th{font-size:14px;color:var(--sub);font-weight:600}th,td{text-align:right;padding:12px 10px;border-top:1px solid var(--line);vertical-align:top;white-space:nowrap}
+.l{text-align:left;white-space:normal}td small{display:block}tr.r{cursor:pointer}tr.r:hover{background:var(--tint)}.n button{all:unset;cursor:pointer;font-weight:700}.n button:focus-visible{outline:3px solid var(--blue)}
+.p{font-weight:800;color:var(--blue);font-size:18px}.new{display:inline-block;background:var(--blue);color:var(--bg);font-size:13px;font-weight:700;border-radius:5px;padding:0 7px;margin-left:7px}
+.e{padding:46px 10px;text-align:center;color:var(--sub);border-top:1px solid var(--line)}#more{display:block;margin:18px auto;min-height:44px;padding:0 26px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+td.x{background:var(--tint);text-align:left;white-space:normal;padding:18px}.c{position:relative}.c svg{display:block;width:100%;height:250px}.c text{fill:var(--sub);font-size:13px}.lg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}.lg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;border-radius:6px;padding:4px 10px;white-space:nowrap;transform:translate(-50%,-140%)}
+summary{cursor:pointer;min-height:44px;display:list-item;padding-top:10px}.d{max-height:300px;overflow:auto}.d td,.d th{padding:6px 10px;font-size:14px;color:inherit}.d td{white-space:normal}
+@media(max-width:760px){.m thead{display:none}.m tr.r{display:grid;grid-template-columns:1fr 1fr;padding:14px 0;border-top:1px solid var(--line)}.m tr.r td{border:0;padding:3px 0;text-align:left;white-space:normal}.m tr.r td.n{grid-column:1/-1}.m tr.r td[data-l]::before{content:attr(data-l) " ";color:var(--sub);font-size:14px}.m tr.xr,.m td.x{display:block}td.x{padding:14px 10px}}
+footer{border-top:1px solid var(--line);margin-top:34px;padding:22px 0 46px}footer p{margin:0 0 8px;max-width:760px}
+</style>
+<table><thead><tr><th class="l">계약일</th><th class="l">단지</th><th>전용면적</th><th>거래가</th><th>직전 최저</th><th>5년 최고</th><th>비교 근거</th></tr></thead><tbody id="tb"></tbody></table>
+<div class="e" id="empty">불러오는 중</div><button id="more" hidden>더 보기</button></main>
+<footer class="w s"><p><b>판정 기준.</b> 같은 단지, 같은 전용면적(㎡ 단위)의 직전 5년 거래 전부보다 낮은 가격이면 신저가입니다. 같은 가격은 넣지 않고, 계약이 해제된 거래는 뺍니다. 직거래는 기본으로 뺍니다.</p><p>국토교통부에 신고된 자료를 가공했습니다. 신고 지연, 정정, 해제로 결과가 바뀔 수 있으니 거래 전에는 <a href="https://rt.molit.go.kr" style="color:var(--blue)">실거래가 공개시스템</a>에서 확인하세요.</p><p>'새로 발견'은 이 페이지가 처음 수집한 날 이후에 새로 나타난 거래입니다. 실제 신고일은 공개되지 않습니다.</p></footer>
+<!--DATA-->
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),P=window.PREVIEW;
+const won=m=>{const e=Math.floor(m/1e4),r=m%1e4;return e?e+'억'+(r?' '+r.toLocaleString()+'만':''):r.toLocaleString()+'만'},D=s=>s.slice(2).replace(/-/g,'.'),iso=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+const back=n=>{const t=new Date(),d=t.getDate();t.setDate(1);t.setMonth(t.getMonth()-n);t.setDate(Math.min(d,28));return iso(t)};
+let I,R=[],N={},H={},lim=100,seq=0,list=[];
+const get=async f=>{if(P)return P[f];const r=await fetch('data/'+f,{cache:'no-cache'});if(!r.ok)throw Error(f);return r.json()};
+const V=i=>$(i).value,K=i=>$(i).checked;
+function base(){const a=V('area').split('-'),b=V('base').split('-'),q=V('q').trim().toLowerCase(),wk=iso(new Date(Date.now()-6*864e5));
+let L=R.filter(r=>r.x===+K('direct')&&(!V('gu')||r.c===V('gu'))&&r.area>=+a[0]&&r.area<+a[1]&&r.n>=+b[0]&&r.span>=+b[1]&&-r.drop>=+V('drop')&&(!K('lowf')||r.floor>3)&&(!K('fresh')||r.seen&&r.seen>=wk)&&(!q||(r.name+' '+r.dong+' '+N[r.c]).toLowerCase().includes(q)));return L}
+function one(L){if(K('every'))return L;const m=new Map();for(const r of L){const k=r.c+r.g,o=m.get(k);if(!o||r.price<o.price)m.set(k,r)}return[...m.values()]}
+function render(){const B=base(),s=back(+V('mon'));list=one(B.filter(r=>r.d>=s));const k=V('sort');list.sort((a,b)=>(k==='d'?0:a[k]-b[k])||(a.d<b.d?1:a.d>b.d?-1:a.drop-b.drop));
+$('big').innerHTML=list.length.toLocaleString()+'<span>건</span>';$('bigsub').textContent=`${V('sido')} ${V('gu')?N[V('gu')]:'전체'}, ${$('mon').selectedOptions[0].text} 계약`+(I.updated?`. ${I.updated.replace('T',' ')} 갱신`:'');
+const M=[],t=new Date();for(let i=11;i>=0;i--){const d=new Date(t.getFullYear(),t.getMonth()-i,1);M.push([iso(d).slice(0,7),d.getMonth()+1])}
+const C=M.map(m=>one(B.filter(r=>r.d.startsWith(m[0]))).length),mx=Math.max(1,...C),s7=s.slice(0,7);
+$('bars').innerHTML=M.map((m,i)=>`<div class="${m[0]>=s7?'on':''}">${C[i]}<i style="height:${C[i]/mx*72}%"></i>${m[1]}월</div>`).join('');
+$('empty').hidden=!!list.length;$('empty').textContent=!I.regions.some(r=>r.ready)?'아직 수집이 끝난 지역이 없습니다. 첫 수집이 끝나면 여기에 나옵니다.':'조건에 맞는 신저가가 없습니다. 기간이나 조건을 넓혀 보세요.';
+$('more').hidden=list.length<=lim;$('more').textContent=`더 보기 (${Math.min(lim,list.length)} / ${list.length.toLocaleString()})`;
+$('tb').innerHTML=list.slice(0,lim).map((r,i)=>`<tr class="r" data-i="${i}"><td class="l" data-l="계약">${D(r.d)}</td><td class="l n"><button aria-expanded="false">${esc(r.name)}</button>${r.seen?'<span class="new">새로 발견</span>':''}<small>${esc(N[r.c])} ${esc(r.dong)}${r.built?`, ${esc(r.built)}년`:''}</small></td><td data-l="전용">${r.area.toFixed(1)}㎡<small>${esc(r.floor===''?'-':r.floor)}층</small></td><td class="p">${won(r.price)}${r.kind==='직거래'?'<small>직거래</small>':''}</td><td data-l="직전 최저">${won(r.low)}<small>${r.drop.toFixed(1)}%, ${D(r.lowDate)}</small></td><td data-l="5년 최고">${won(r.high)}<small>${r.dropH.toFixed(1)}%</small></td><td data-l="비교">${r.n}건<small>${r.span}년 이력</small></td></tr>`).join('')}
+async function open(tr){const o=tr.nextElementSibling?.classList.contains('xr');document.querySelectorAll('.xr').forEach(e=>e.remove());document.querySelectorAll('.n button').forEach(b=>b.setAttribute('aria-expanded',false));if(o)return;
+const r=list[tr.dataset.i],x=document.createElement('tr');x.className='xr';x.innerHTML='<td class="x" colspan="7">불러오는 중</td>';tr.after(x);tr.querySelector('button').setAttribute('aria-expanded',true);
+try{H[r.c]??=await get(`h-${r.c}.json`);chart(x.firstChild,r,H[r.c][r.g])}catch(e){x.firstChild.textContent='거래 내역을 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.'}}
+function chart(el,r,A){const from=(+r.d.slice(0,4)-5)+r.d.slice(4),dir=K('direct'),L=A.filter(p=>p[0]>=from),Q=L.filter(p=>p[4]!==2&&(dir||p[4]!==1)),T=Date.parse,W=Math.max(280,el.clientWidth-(innerWidth<761?20:36)),h=250,l=58,b=26,t=12;
+let lo=Math.min(...Q.map(p=>p[1])),hi=Math.max(...Q.map(p=>p[1]));const raw=Math.max((hi-lo)*1.2,hi*.05)/4,g=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(k=>k*g).find(v=>v>=raw);lo=Math.max(0,Math.floor((lo-raw*.3)/st)*st);hi=Math.ceil((hi+raw*.3)/st)*st;
+const t0=T(from),t1=Math.max(T(Q[Q.length-1][0]),T(r.d))+17e8,X=d=>l+(T(d)-t0)/(t1-t0)*(W-l-14),Y=p=>t+(hi-p)/(hi-lo)*(h-t-b);let s='';
+for(let v=lo;v<=hi+1;v+=st)s+=`<line x1="${l}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end">${+(v/1e4).toFixed(2)}억</text>`;
+for(let y=+from.slice(0,4)+1;T(y+'-01-01')<t1;y++)if(X(y+'-01-01')<W-16)s+=`<text x="${X(y+'-01-01')}" y="${h-6}" text-anchor="middle">${y}</text>`;
+const ti=Q.findIndex(p=>p[0]===r.d&&p[1]===r.price&&p[2]===r.floor),c=(p,i)=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${i===ti?8:4.5}" fill="var(--${i===ti?'blue':'dot'})" stroke="var(--tint)" stroke-width="2"/><circle data-p="${i}" cx="${X(p[0])}" cy="${Y(p[1])}" r="12" fill="transparent"/>`;
+el.innerHTML=`<div class="lg"><b>${esc(r.name)} 전용 ${Math.floor(r.area)}㎡, 직전 5년</b><span><i style="background:var(--dot)"></i>거래</span><span><i style="background:var(--blue)"></i>이 신저가</span></div><div class="c"><svg viewBox="0 0 ${W} ${h}" role="img" aria-label="5년 거래가 산점도. 값은 아래 거래 목록에 있습니다.">${s}${Q.map((p,i)=>i===ti?'':c(p,i)).join('')}${ti<0?'':c(Q[ti],ti)}</svg><div class="tip" hidden></div></div><details><summary>거래 목록 ${L.length}건</summary><div class="d"><table><thead><tr><th class="l">계약일</th><th>거래가</th><th>층</th><th class="l">구분</th></tr></thead><tbody>${[...L].reverse().map(p=>`<tr><td class="l">${D(p[0])}</td><td>${won(p[1])}</td><td>${esc(p[2]===''?'-':p[2])}</td><td class="l">${p[4]===2?'해제됨, 비교 제외':p[4]===1?'직거래'+(dir?'':', 비교 제외'):''}</td></tr>`).join('')}</tbody></table></div></details>`;
+const tip=el.querySelector('.tip'),v=el.querySelector('svg');v.onpointermove=v.onpointerdown=e=>{const i=e.target.dataset?.p;if(i==null){tip.hidden=true;return}const p=Q[i],k=v.clientWidth/W;tip.textContent=`${D(p[0])}  ${won(p[1])}  ${p[2]}층`;tip.hidden=false;tip.style.left=Math.min(v.clientWidth-85,Math.max(85,X(p[0])*k))+'px';tip.style.top=Math.max(48,Y(p[1]))+'px'};v.onpointerleave=()=>tip.hidden=true}
+async function sido(){const n=++seq,s=I.sidos.find(x=>x.name===V('sido')),G=I.regions.filter(r=>r.sido===s.name),w=G.filter(r=>!r.ready);$('gu').innerHTML='<option value="">전체</option>'+G.filter(r=>r.ready).map(r=>`<option value="${esc(r.code)}">${esc(r.name)}</option>`).join('');
+const m=[I.notice,w.length?`${w.slice(0,5).map(r=>r.name).join(', ')}${w.length>5?` 외 ${w.length-5}곳`:''}은 5년치 수집이 끝나지 않아 아직 나오지 않습니다.`:''].filter(Boolean).join(' ');$('note').hidden=!m;$('note').textContent=m;
+try{const d=await get(s.file);if(n!==seq)return;R=d;for(const r of R){r.drop=(r.price/r.low-1)*100;r.dropH=(r.price/r.high-1)*100}lim=100;render()}catch(e){$('empty').hidden=false;$('empty').textContent='데이터를 불러오지 못했습니다. 새로고침해 주세요.'}}
+function csv(){const C=[['계약일','d'],['시군구',r=>N[r.c]],['법정동','dong'],['지번','jibun'],['단지','name'],['건축년도','built'],['전용면적(㎡)','area'],['층','floor'],['거래가(만원)','price'],['직전 최저(만원)','low'],['직전 최저일','lowDate'],['최저 대비(%)',r=>r.drop.toFixed(1)],['5년 최고(만원)','high'],['5년 최고일','highDate'],['최고 대비(%)',r=>r.dropH.toFixed(1)],['비교 거래수','n'],['비교 이력(년)','span'],['거래유형','kind'],['새로 발견한 날','seen']],q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[C.map(c=>q(c[0])),...list.map(r=>C.map(c=>q(typeof c[1]==='string'?r[c[1]]:c[1](r))))].map(x=>x.join(',')).join('\r\n')],{type:'text/csv'}));a.download=`신저가_${iso(new Date())}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('sido').onchange=sido;for(const i of['gu','mon','area','drop','base','sort','direct','lowf','every','fresh'])$(i).onchange=()=>{lim=100;render()};$('q').oninput=()=>{lim=100;render()};$('more').onclick=()=>{lim+=200;render()};$('csv').onclick=csv;
+$('tb').onclick=e=>{const tr=e.target.closest('tr.r');if(tr)open(tr)};$('demo').hidden=!P;$('csv').hidden=!!P;if(innerWidth<761)document.querySelector('main>table').className='m';addEventListener('resize',()=>document.querySelector('main>table').className=innerWidth<761?'m':'');
+(async()=>{try{I=await get('index.json')}catch(e){$('bigsub').textContent='';$('empty').textContent='아직 수집된 데이터가 없거나 불러오지 못했습니다.';return}
+for(const r of I.regions)N[r.code]=r.name;$('sido').innerHTML=I.sidos.map(s=>`<option>${esc(s.name)}</option>`).join('');sido()})();
+}</script></body></html>

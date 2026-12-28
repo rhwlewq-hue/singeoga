@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""국토교통부 아파트 매매 실거래가를 받아 5년 신저가를 계산하고 site/data 에 저장합니다.
+"""국토교통부 아파트 매매 실거래가를 받아 기준일 이후 신저가를 계산하고 site/data 에 저장합니다.
 
 GitHub Actions가 매일 실행합니다. 인증키는 환경변수 DATA_GO_KR_KEY 로만 받습니다.
 raw/ 에는 받은 거래가 지역·연도별로 쌓이며, 다음 실행 때는 최근 월만 다시 받습니다.
@@ -10,8 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 
 API_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
-WINDOW_YEARS = 5       # 신저가 비교 기간(년)
-SHOW_MONTHS = 12       # 페이지에서 볼 수 있는 계약 기간(개월)
+START_DATE = "2025-06-04"   # 신저가 비교 시작일: 이재명 대통령 임기 개시일
 REFRESH_MONTHS = 6     # 계약 후 이 기간까지는 매번 다시 받아 추가 신고·해제를 반영
 PAGE_ROWS = 1000
 WORKERS = 4
@@ -66,9 +65,8 @@ def read_regions():
 
 
 def month_list():
-    t = now()
-    cur = t.year * 12 + t.month - 1
-    return ["%04d%02d" % (m // 12, m % 12 + 1) for m in range(cur - WINDOW_YEARS * 12 - SHOW_MONTHS, cur + 1)]
+    t, first = now(), int(START_DATE[:4]) * 12 + int(START_DATE[5:7]) - 1
+    return ["%04d%02d" % (m // 12, m % 12 + 1) for m in range(first, t.year * 12 + t.month)]
 
 
 # ── API ──────────────────────────────────────────────
@@ -258,18 +256,11 @@ def collect(codes, key):
 
 
 # ── 신저가 판정 ──────────────────────────────────────────
-def years_before(d, n):
-    return "%04d%s" % (int(d[:4]) - n, d[4:])
-
-
-def analyze(deals, since, with_direct):
-    """같은 단지·전용면적의 거래(계약일순)에서, 계약일 직전 5년의 모든 유효 거래보다 싼 거래를 찾음."""
+def analyze(deals, with_direct):
+    """같은 단지·전용면적의 거래(계약일순)에서, 기준일부터 계약 전날까지의 모든 유효 거래보다 싼 거래를 찾음."""
     ok = [r for r in deals if not r["cancelled"] and (with_direct or r["kind"] != "직거래")]
     for r in ok:
-        if r["d"] < since:
-            continue
-        start = years_before(r["d"], WINDOW_YEARS)
-        prior = [p for p in ok if start <= p["d"] < r["d"]]
+        prior = [p for p in ok if p["d"] < r["d"]]
         if not prior:
             continue
         low = min(prior, key=lambda p: (p["price"], p["d"]))
@@ -286,14 +277,13 @@ def dump(name, obj):
 
 
 def build(codes, notice):
-    months, t = month_list(), now()
-    m = t.year * 12 + t.month - 1 - SHOW_MONTHS
-    since = "%04d-%02d-%02d" % (m // 12, m % 12 + 1, min(t.day, 28))
+    months = month_list()
     shutil.rmtree(OUT, ignore_errors=True)
     os.makedirs(OUT)
     regions, by_sido, last, scanned = [], {}, [], 0
     for code in codes:
         rows, meta = load_region(code)
+        rows = {ym: [r for r in v if r["d"] >= START_DATE] for ym, v in rows.items()}
         ready, n = is_ready(meta, months), sum(map(len, rows.values()))
         regions.append(dict(code=code, sido=SIDO[code], name=GU[code], ready=ready, deals=n,
                             have=len(meta["fetched"]), need=len(months)))
@@ -308,7 +298,7 @@ def build(codes, notice):
         for (apt, a), deals in groups.items():
             deals.sort(key=lambda r: r["d"])
             for direct in (0, 1):
-                for r, low, high, cnt, span in analyze(deals, since, direct):
+                for r, low, high, cnt, span in analyze(deals, direct):
                     g = "%s~%d" % (apt, a)
                     by_sido.setdefault(SIDO[code], []).append(dict(
                         c=code, g=g, x=direct, name=r["name"], dong=r["dong"], jibun=r["jibun"], built=r["built"],
@@ -322,7 +312,7 @@ def build(codes, notice):
     for s in dict.fromkeys(SIDO[c] for c in codes):
         sidos.append(dict(name=s, file="s-%s.json" % [c for c in codes if SIDO[c] == s][0][:2]))
         dump(sidos[-1]["file"], by_sido.get(s, []))
-    dump("index.json", dict(updated=min(last) if last else "", notice=notice, scanned=scanned, sidos=sidos, regions=regions))
+    dump("index.json", dict(start=START_DATE, updated=min(last) if last else "", notice=notice, scanned=scanned, sidos=sidos, regions=regions))
     ready = sum(r["ready"] for r in regions)
     print("완성된 지역 %d/%d, 거래 %d건 비교" % (ready, len(codes), scanned))
     zero = [r["name"] for r in regions if r["ready"] and not r["deals"]]
